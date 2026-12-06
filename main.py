@@ -1,10 +1,9 @@
-from dispatcher import Dispatcher, FakeImagePlugin, FakeAudioPlugin, FakeDocumentPlugin
+from dispatcher import Dispatcher, FakeAudioPlugin, FakeDocumentPlugin
+from plugins.image_plugin import ImagePlugin
 
 dispatcher = Dispatcher()
-dispatcher.register(FakeImagePlugin())
+dispatcher.register(ImagePlugin())
 dispatcher.register(FakeAudioPlugin())
 dispatcher.register(FakeDocumentPlugin())
 
 print(dispatcher.analyze("test.png"))
-print(dispatcher.analyze("test.wav"))
-print(dispatcher.analyze("test.pdf"))
