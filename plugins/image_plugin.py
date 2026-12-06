@@ -3,6 +3,10 @@ import json
 import magic
 from PIL import Image
 from plugin_base import StegoPlugin
+from Crypto.Cipher import AES
+from Crypto.Protocol.KDF import PBKDF2
+from Crypto.Random import get_random_bytes
+from Crypto.Hash import SHA256
 
 
 class ImagePlugin(StegoPlugin):
@@ -62,24 +66,25 @@ class ImagePlugin(StegoPlugin):
             "appended_data": appended_data_check,
         }
 
-    def _text_to_bits(self, text: str) -> str:
-        bits = ""
-        for byte in text.encode("utf-8"):
-            bits += format(byte, "08b")
-        return bits
-
-    def _bits_to_text(self, bits: str) -> str:
-        byte_chunks = [bits[i:i+8] for i in range(0, len(bits), 8)]
-        byte_values = [int(chunk, 2) for chunk in byte_chunks]
-        return bytes(byte_values).decode("utf-8")
-
     def embed(self, carrier_path: str, payload_path: str, password: str = None) -> str:
         with open(payload_path, "r") as f:
             secret_message = f.read()
 
-        message_bits = self._text_to_bits(secret_message)
-        length_bits = format(len(message_bits), "032b")
-        full_bits = length_bits + message_bits
+        message_bytes = secret_message.encode("utf-8")
+
+        if password:
+            salt = get_random_bytes(16)
+            key = PBKDF2(password, salt, dkLen=32, count=600000, hmac_hash_module=SHA256)
+            cipher = AES.new(key, AES.MODE_GCM)
+            nonce = cipher.nonce
+            ciphertext, tag = cipher.encrypt_and_digest(message_bytes)
+            payload_bytes = salt + nonce + tag + ciphertext
+        else:
+            payload_bytes = message_bytes
+
+        length_bits = format(len(payload_bytes) * 8, "032b")
+        payload_bits = "".join(format(byte, "08b") for byte in payload_bytes)
+        full_bits = length_bits + payload_bits
 
         img = Image.open(carrier_path).convert("RGB")
         pixels = img.load()
@@ -119,11 +124,11 @@ class ImagePlugin(StegoPlugin):
             if bit_index >= 32:
                 break
 
-        message_length = int(length_bits, 2)
+        payload_bit_length = int(length_bits, 2)
 
-        message_bits = ""
+        payload_bits = ""
         bit_index = 0
-        total_bits_needed = 32 + message_length
+        total_bits_needed = 32 + payload_bit_length
         for y in range(height):
             for x in range(width):
                 if bit_index < 32:
@@ -132,14 +137,28 @@ class ImagePlugin(StegoPlugin):
                 if bit_index >= total_bits_needed:
                     break
                 r, g, b = pixels[x, y]
-                message_bits += str(r & 1)
+                payload_bits += str(r & 1)
                 bit_index += 1
             if bit_index >= total_bits_needed:
                 break
 
-        recovered_message = self._bits_to_text(message_bits)
+        byte_chunks = [payload_bits[i:i+8] for i in range(0, len(payload_bits), 8)]
+        payload_bytes = bytes(int(chunk, 2) for chunk in byte_chunks)
+
+        if password:
+            salt = payload_bytes[0:16]
+            nonce = payload_bytes[16:32]
+            tag = payload_bytes[32:48]
+            ciphertext = payload_bytes[48:]
+
+            key = PBKDF2(password, salt, dkLen=32, count=600000, hmac_hash_module=SHA256)
+            cipher = AES.new(key, AES.MODE_GCM, nonce=nonce)
+            decrypted_bytes = cipher.decrypt_and_verify(ciphertext, tag)
+            recovered_message = decrypted_bytes.decode("utf-8")
+        else:
+            recovered_message = payload_bytes.decode("utf-8")
+
         output_path = carrier_path.replace(".png", "_extracted.txt")
         with open(output_path, "w") as f:
             f.write(recovered_message)
         return output_path
-    
