@@ -144,7 +144,7 @@ class ImagePlugin(StegoPlugin):
 
         byte_chunks = [payload_bits[i:i+8] for i in range(0, len(payload_bits), 8)]
         payload_bytes = bytes(int(chunk, 2) for chunk in byte_chunks)
-
+        
         if password:
             salt = payload_bytes[0:16]
             nonce = payload_bytes[16:32]

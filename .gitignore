@@ -17,3 +17,10 @@ __pycache__/
 .coverage
 htmlcov/test.png
 fake.jpg
+test.png
+suspicious.png
+test_embedded.png
+test_embedded_extracted.png
+testappend.py
+testcrypto.py
+testlsb.py
