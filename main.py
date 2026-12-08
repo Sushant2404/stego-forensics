@@ -1,14 +1,14 @@
 import argparse
 from dispatcher import Dispatcher
 from plugins.image_plugin import ImagePlugin
-from dispatcher import FakeDocumentPlugin
+from plugins.document_plugin import DocumentPlugin
 from plugins.audio_plugin import AudioPlugin
 
 def build_dispatcher():
     dispatcher = Dispatcher()
     dispatcher.register(ImagePlugin())
     dispatcher.register(AudioPlugin())
-    dispatcher.register(FakeDocumentPlugin())
+    dispatcher.register(DocumentPlugin())
     return dispatcher
 
 
